@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    No INTERNET and no RECORD_AUDIO: the app works offline and records
+    nothing, and CI fails a build whose APK asks for either.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Foreground service: the subtitle player (plays no audio or video, so special use) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Floating subtitle and controls (Android 6.0+) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Notifications for the foreground service (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+        Apps with a launcher icon, so the subtitle player can name the video
+        app it follows (package visibility hides other apps on Android 11+).
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SubtitleHud"
+        tools:targetApi="34">
+
+        <!-- The launch page; the player's notification brings it back. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Plays a subtitle file the user picked over other apps (for videos
+            without subtitles). It plays no audio or video itself, so it is a
+            special-use foreground service rather than media playback.
+        -->
+        <service
+            android:name=".player.SubtitlePlayerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows a subtitle file the user picked on top of other apps, timed by the user to the video they are watching." />
+        </service>
+
+        <!--
+            The app's notification listener, for its access alone: with it the
+            subtitle player may list other apps' media sessions, to follow the
+            video app. It reads no notification and asks to be unbound as soon
+            as it connects (see the class).
+        -->
+        <service
+            android:name=".player.MediaListenerService"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+    </application>
+</manifest>
