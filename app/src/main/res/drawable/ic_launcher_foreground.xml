@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The launcher icon's picture (docs/plan-split-from-livebuddy.md, 8.2): a
+    screen with two subtitle lines near its bottom, on the dark background
+    of the controls' card. Its parts are opaque and don't overlap, so it is
+    the monochrome (themed) icon as well. Within the 66dp safe zone.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The screen: a frame 56 x 42, 5 thick. -->
+    <path
+        android:fillColor="#8A95A5"
+        android:fillType="evenOdd"
+        android:pathData="M33.5,33 h41 a7.5,7.5 0 0 1 7.5,7.5 v27 a7.5,7.5 0 0 1 -7.5,7.5 h-41 a7.5,7.5 0 0 1 -7.5,-7.5 v-27 a7.5,7.5 0 0 1 7.5,-7.5 z M33.5,38 h41 a2.5,2.5 0 0 1 2.5,2.5 v27 a2.5,2.5 0 0 1 -2.5,2.5 h-41 a2.5,2.5 0 0 1 -2.5,-2.5 v-27 a2.5,2.5 0 0 1 2.5,-2.5 z" />
+    <!-- The two subtitle lines, the second shorter. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40.5,53 h27 a2.5,2.5 0 0 1 0,5 h-27 a2.5,2.5 0 0 1 0,-5 z M46.5,61 h15 a2.5,2.5 0 0 1 0,5 h-15 a2.5,2.5 0 0 1 0,-5 z" />
+</vector>

@@ -620,7 +620,7 @@ class SubtitlePlayerService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.player_notif_title))
             .setContentText(
                 getString(if (playing) R.string.player_notif_playing else R.string.player_notif_paused, title)
