@@ -83,6 +83,9 @@ class SubtitlePlayerService : Service() {
     private var offset = 0L
     // The offset came from last time: say so once it applies.
     private var offsetKeptToShow = false
+    // What the chip says and its dot's color, for the launch page's status.
+    private var chipText = ""
+    private var chipTone = Tone.BY_HAND
     // A drag's wait is over: the subtitles play on with the video.
     private val dragResync = Runnable {
         video?.takeIf { tracking && it.positionKnown }?.let { syncToVideo(it, force = true) }
@@ -212,6 +215,7 @@ class SubtitlePlayerService : Service() {
             when (action) {
                 ACTION_TOGGLE -> playOrPause()
                 ACTION_CONTROLS -> overlay?.showControls()
+                ACTION_FOLD -> overlay?.foldControls()
                 ACTION_STOP -> stopSelf()
             }
         }
@@ -228,6 +232,8 @@ class SubtitlePlayerService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         if (overlay != null) savePosition()
+        // After its position is kept: the launch page lists it with where it stopped.
+        SubtitlePlayback.publish(null)
         PlayerSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         unregisterReceiver(screenOffReceiver)
         handler.removeCallbacks(tick)
@@ -481,6 +487,15 @@ class SubtitlePlayerService : Service() {
             else -> Triple(getString(R.string.player_chip_on, followed.app), Tone.FOLLOWING, null)
         }
         shown.showFollow(running != null, chip, tone, detail, tracking, followed?.canPlayPause == true)
+        chipText = chip
+        chipTone = tone
+        publishStatus()
+    }
+
+    /** Tell the launch page how playback goes (see [SubtitlePlayback.status]). */
+    private fun publishStatus() {
+        if (overlay == null) return
+        SubtitlePlayback.publish(SubtitlePlayback.Status(title, showsPlaying(), chipText, chipTone))
     }
 
     private fun setSpeed(rate: Double) {
@@ -613,8 +628,10 @@ class SubtitlePlayerService : Service() {
         }
     }
 
+    /** The notification shows how playback goes, and so does the launch page. */
     private fun updateNotification() {
         notificationManager.notify(NOTIF_ID, buildNotification())
+        publishStatus()
     }
 
     private fun buildNotification(): Notification {
@@ -668,6 +685,7 @@ class SubtitlePlayerService : Service() {
         private const val ACTION_TOGGLE = "com.faqxd.subhud.player.TOGGLE"
         private const val ACTION_CONTROLS = "com.faqxd.subhud.player.CONTROLS"
         private const val ACTION_STOP = "com.faqxd.subhud.player.STOP"
+        private const val ACTION_FOLD = "com.faqxd.subhud.player.FOLD"
         /** Refresh rate of the time and progress bar while the control bar shows. */
         private const val PROGRESS_TICK_MS = 250L
         /** Refresh rate of the media sessions readout, which extrapolates the positions it shows. */
@@ -734,6 +752,20 @@ class SubtitlePlayerService : Service() {
                 activity,
                 Intent(activity, SubtitlePlayerService::class.java).setAction(ACTION_PLAY),
             )
+        }
+
+        /** Bring the running player's controls out of the dot. */
+        fun showControls(context: Context) = send(context, ACTION_CONTROLS)
+
+        /** Fold the running player's controls into the dot, e.g. out of the way of the launch page. */
+        fun foldControls(context: Context) = send(context, ACTION_FOLD)
+
+        /** Close the running player. */
+        fun stop(context: Context) = send(context, ACTION_STOP)
+
+        /** Hand [action] to the running player; one that isn't running ignores it (see onStartCommand). */
+        private fun send(context: Context, action: String) {
+            context.startService(Intent(context, SubtitlePlayerService::class.java).setAction(action))
         }
 
         /** The speed after [rate] among [SPEEDS], the slowest after the fastest. */

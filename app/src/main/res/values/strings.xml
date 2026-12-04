@@ -5,6 +5,28 @@
     <!-- Launch page -->
     <string name="app_description">Lay a subtitle file over YouTube, Bilibili and other video apps</string>
     <string name="bg_opacity">Background opacity</string>
+    <string name="bg_opacity_hint" formatted="false">The controls and the dot stay at least 50% opaque.</string>
+    <string name="font_size">Text size</string>
+    <string name="section_now_playing">Now playing</string>
+    <string name="now_playing_controls">Show controls</string>
+    <string name="section_recent">Recently opened</string>
+    <string name="recent_empty">Subtitle files you open are listed here.</string>
+    <string name="recent_stopped_at">Stopped at %1$s</string>
+    <string name="recent_from_start">From the beginning</string>
+    <string name="recent_remove">Remove %1$s from the list</string>
+    <string name="recent_missing">This file can no longer be opened. Choose it again.</string>
+    <string name="section_style">Subtitle style</string>
+    <string name="style_preview_text">This is how subtitles look</string>
+    <string name="section_permissions">Permissions</string>
+    <string name="perm_overlay">Display over other apps</string>
+    <string name="perm_overlay_use">Required: shows the subtitles and the controls</string>
+    <string name="perm_notifications">Notifications</string>
+    <string name="perm_notifications_use">For the buttons in the notification; plays without them</string>
+    <string name="perm_access">Notification access</string>
+    <string name="perm_access_use">Optional: to follow the video app</string>
+    <string name="perm_turn_on">Turn on</string>
+    <string name="perm_on">On</string>
+    <string name="perm_off">Off</string>
 
     <!-- Subtitle player -->
     <string name="player_open_file">Open subtitle file</string>

@@ -2,7 +2,6 @@ package com.faqxd.subhud.player
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Paint
 import android.os.Build
 import android.os.SystemClock
 import android.text.format.DateUtils
@@ -120,9 +119,8 @@ class SubtitlePlayerOverlay(
     // ---- The subtitle window ----
     private val textRoot: View = View.inflate(context, R.layout.overlay_subtitle_text, null)
     private val textWindow = OverlayWindow(context, textRoot, textLayoutParams())
-    private val box: View = textRoot.findViewById(R.id.subtitleBox)
-    private val outline: TextView = textRoot.findViewById(R.id.subtitleOutline)
-    private val text: TextView = textRoot.findViewById(R.id.subtitleText)
+    private val subtitle = SubtitleStyle(textRoot)
+    private val box: View = subtitle.box
     // The orientation the subtitle's height was taken for (each has its own).
     private var textLandscape = isLandscape()
 
@@ -275,9 +273,6 @@ class SubtitlePlayerOverlay(
                 touched()
             }
         })
-        // The outline layer strokes the glyphs; the fill layer on top has the same layout.
-        outline.paint.style = Paint.Style.STROKE
-        outline.paint.strokeJoin = Paint.Join.ROUND
         capFontScale(controlsRoot)
         setSpeed(1.0)
         setCardWidth()
@@ -650,8 +645,7 @@ class SubtitlePlayerOverlay(
         } else {
             HtmlCompat.fromHtml(cuesHtml, HtmlCompat.FROM_HTML_MODE_LEGACY)
         }
-        outline.text = content
-        text.text = content
+        subtitle.setText(content)
         box.alpha = if (placeholder) PLACEHOLDER_ALPHA else 1f
         showText()
     }
@@ -706,17 +700,11 @@ class SubtitlePlayerOverlay(
     }
 
     private fun applyStyle() {
-        val size = settings.subtitleFontSize.toFloat()
-        outline.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
-        outline.paint.strokeWidth = outline.textSize * OUTLINE_WIDTH_RATIO
-        outline.invalidate()
         // The background opacity setting: the subtitle's box, the card and
         // the dot. The outlined subtitle reads on any video without its box,
         // but the card's text and the dot need some background.
-        val opacity = settings.bgOpacity.coerceIn(0f, 1f)
-        val controlsOpacity = opacity.coerceAtLeast(MIN_CONTROLS_OPACITY)
-        box.background?.mutate()?.alpha = (opacity * 255).roundToInt()
+        subtitle.apply(settings.subtitleFontSize, settings.bgOpacity)
+        val controlsOpacity = settings.bgOpacity.coerceIn(0f, 1f).coerceAtLeast(MIN_CONTROLS_OPACITY)
         card.background?.mutate()?.alpha = (controlsOpacity * 255).roundToInt()
         dotFace.background?.mutate()?.alpha = (controlsOpacity * 255).roundToInt()
         // A larger text size may need a taller window, as a longer subtitle does.
@@ -767,10 +755,6 @@ class SubtitlePlayerOverlay(
 
     private fun clockText(ms: Long): String = DateUtils.formatElapsedTime(ms / 1000)
 
-    /** [ms] as seconds, without sign or trailing zeros: e.g. "0.5", "1.37", "2". */
-    private fun secondsText(ms: Long): String =
-        String.format(Locale.US, "%.2f", abs(ms) / 1000.0).trimEnd('0').trimEnd('.')
-
     private companion object {
         /** The controls' distance from the left edge until they are dragged. */
         const val SIDE_MARGIN_DP = 16
@@ -790,8 +774,6 @@ class SubtitlePlayerOverlay(
         const val SEEK_STEP_MS = 100L
         const val SHIFT_NOTE_MS = 1_500L
         const val RESUMED_NOTE_MS = 4_000L
-        /** Stroke width relative to the text size; half of it shows around the glyphs. */
-        const val OUTLINE_WIDTH_RATIO = 0.12f
         /** Overlapping cues (signs and dialogue) shown at once. */
         const val MAX_SHOWN_CUES = 3
         const val PLACEHOLDER_KEY = "\u0000placeholder"
@@ -819,3 +801,7 @@ class SubtitlePlayerOverlay(
         const val FLASH_MS = 1_000L
     }
 }
+
+/** [ms] as seconds, without sign or trailing zeros: e.g. "0.5", "1.37", "2". */
+internal fun secondsText(ms: Long): String =
+    String.format(Locale.US, "%.2f", abs(ms) / 1000.0).trimEnd('0').trimEnd('.')

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch page's palette in dark mode (see values/colors.xml). -->
+    <color name="ui_primary">#8CC3D2</color>
+    <color name="ui_on_primary">#0B323C</color>
+    <color name="ui_primary_container">#2D5763</color>
+    <color name="ui_on_primary_container">#CFE5EB</color>
+    <color name="ui_surface">#12161C</color>
+    <color name="ui_surface_high">#2A323C</color>
+    <color name="ui_on_surface">#E3E6EA</color>
+    <color name="ui_on_surface_variant">#A9B0BA</color>
+    <color name="ui_outline">#8A919C</color>
+    <color name="ui_outline_variant">#353D47</color>
+</resources>

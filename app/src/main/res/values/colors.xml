@@ -21,4 +21,24 @@
     <color name="status_idle">#B4B4B4</color>
     <color name="status_connecting">#FFC53D</color>
     <color name="status_connected">#3DDC84</color>
+
+    <!--
+        The launch page's palette (Theme.SubtitleHud), built on the accent
+        so Material 3 doesn't fall back to its own purple baseline;
+        values-night has the dark one. The floating windows don't use it.
+    -->
+    <color name="ui_primary">#4A7F8E</color>
+    <color name="ui_on_primary">#FFFFFF</color>
+    <color name="ui_primary_container">#CFE5EB</color>
+    <color name="ui_on_primary_container">#0E3640</color>
+    <color name="ui_surface">#F6F8F9</color>
+    <color name="ui_surface_high">#E2E7EA</color>
+    <color name="ui_on_surface">#1F2330</color>
+    <color name="ui_on_surface_variant">#5C6270</color>
+    <color name="ui_outline">#7A808C</color>
+    <color name="ui_outline_variant">#CBD1D6</color>
+    <!-- Behind the subtitle preview: a frame of video, light at the top so the box's opacity shows. -->
+    <color name="preview_top">#8A9DB0</color>
+    <color name="preview_middle">#4C5B6B</color>
+    <color name="preview_bottom">#161B22</color>
 </resources>

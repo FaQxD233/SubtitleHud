@@ -3,6 +3,28 @@
     <!-- Launch page -->
     <string name="app_description">把字幕文件叠在 YouTube、B 站等视频 App 上</string>
     <string name="bg_opacity">背景不透明度</string>
+    <string name="bg_opacity_hint" formatted="false">控制栏和小圆点最淡 50%</string>
+    <string name="font_size">字号</string>
+    <string name="section_now_playing">正在播放</string>
+    <string name="now_playing_controls">显示控制栏</string>
+    <string name="section_recent">最近打开</string>
+    <string name="recent_empty">打开过的字幕文件会列在这里</string>
+    <string name="recent_stopped_at">上次停在 %1$s</string>
+    <string name="recent_from_start">从头开始</string>
+    <string name="recent_remove">从列表删除 %1$s</string>
+    <string name="recent_missing">找不到这个文件了，请重新选择。</string>
+    <string name="section_style">字幕样式</string>
+    <string name="style_preview_text">这是一句字幕示例</string>
+    <string name="section_permissions">权限</string>
+    <string name="perm_overlay">显示在其他应用上层</string>
+    <string name="perm_overlay_use">必需：显示字幕和控制栏</string>
+    <string name="perm_notifications">通知</string>
+    <string name="perm_notifications_use">通知栏的按钮要用，不给也能播放</string>
+    <string name="perm_access">通知使用权</string>
+    <string name="perm_access_use">可选：跟随视频 App 要用</string>
+    <string name="perm_turn_on">去开启</string>
+    <string name="perm_on">已开启</string>
+    <string name="perm_off">未开启</string>
 
     <!-- Subtitle player -->
     <string name="player_open_file">打开字幕文件</string>

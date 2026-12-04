@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A subtitle in video-caption style: white text with a black outline on
+    a box whose opacity follows the background opacity setting. The
+    subtitle over other apps and the launch page's preview both include
+    it, and SubtitleStyle styles both alike.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/subtitleBox"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@drawable/subtitle_box_bg"
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="4dp">
+
+    <!-- The outline: drawn as a stroke under the fill. -->
+    <TextView
+        android:id="@+id/subtitleOutline"
+        style="@style/SubtitleText"
+        android:importantForAccessibility="no"
+        android:textColor="#FF000000" />
+
+    <TextView
+        android:id="@+id/subtitleText"
+        style="@style/SubtitleText"
+        android:textColor="#FFFFFFFF" />
+</FrameLayout>

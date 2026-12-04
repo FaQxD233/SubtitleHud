@@ -1,20 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
 
     <!--
-        The floating windows are inflated with the service's context, so
-        their controls are styled by this theme too.
+        The launch page's theme, light or dark as the system is, in colors
+        built on the accent (ui_* in values/ and values-night/). The
+        floating windows are inflated with the player service's context,
+        which has the system's default theme rather than this one, so they
+        look the same either way (their colors are set in their layouts).
+        The page draws behind the system bars (enableEdgeToEdge), whose
+        icons follow light or dark.
     -->
-    <style name="Theme.SubtitleHud" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/accent</item>
-        <item name="colorPrimaryVariant">@color/accent_bright</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorSecondary">@color/accent</item>
-        <item name="colorOnSecondary">#FFFFFF</item>
-        <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
-        <item name="android:textColorPrimary">@color/text_primary_light</item>
-        <item name="android:textColorSecondary">@color/text_secondary_light</item>
+    <style name="Theme.SubtitleHud" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ui_primary</item>
+        <item name="colorOnPrimary">@color/ui_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ui_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ui_on_primary_container</item>
+        <item name="colorSecondary">@color/ui_primary</item>
+        <item name="colorOnSecondary">@color/ui_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ui_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/ui_on_primary_container</item>
+        <item name="android:colorBackground">@color/ui_surface</item>
+        <item name="colorOnBackground">@color/ui_on_surface</item>
+        <item name="colorSurface">@color/ui_surface</item>
+        <item name="colorOnSurface">@color/ui_on_surface</item>
+        <item name="colorSurfaceVariant">@color/ui_surface_high</item>
+        <item name="colorOnSurfaceVariant">@color/ui_on_surface_variant</item>
+        <item name="colorSurfaceContainerHighest">@color/ui_surface_high</item>
+        <item name="colorOutline">@color/ui_outline</item>
+        <item name="colorOutlineVariant">@color/ui_outline_variant</item>
     </style>
 
 </resources>
