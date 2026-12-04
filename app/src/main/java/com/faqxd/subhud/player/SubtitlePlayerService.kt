@@ -147,15 +147,16 @@ class SubtitlePlayerService : Service() {
 
         override fun onFollowClicked() = toggleFollowing()
 
-        // What following needs now: on, access, the other video, another app; else its switch.
+        // What following needs now: on, access, the other video, another app; else back to by hand.
         override fun onChipClicked() {
             val running = follower
             when {
                 running == null -> toggleFollowing()
-                !running.refresh() -> explainNotificationAccess()
+                // Back from granting access, it follows from now on; else say why it can't.
+                !running.hasAccess -> if (!running.refresh()) explainNotificationAccess(offerByHand = true)
                 video?.hold == VideoFollower.Hold.OTHER_VIDEO -> running.acceptVideo()
                 running.sessionCount > 1 -> running.cycle()
-                else -> overlay?.showMore()
+                else -> toggleFollowing()
             }
         }
 
@@ -180,7 +181,10 @@ class SubtitlePlayerService : Service() {
         // The video app played or paused when the second tap went down. A
         // followed video tells for itself, and toggling it again would undo that.
         override fun onDoubleTap(sinceMs: Long) {
-            if (!tracking) togglePlayback(sinceMs)
+            if (tracking) return
+            togglePlayback(sinceMs)
+            // Nothing else on screen says the tap was taken.
+            overlay?.flashPlayback(clock.isPlaying)
         }
 
         override fun onCloseClicked() = stopSelf()
@@ -357,7 +361,7 @@ class SubtitlePlayerService : Service() {
         }
         PlayerSettings.saveFollowVideo(this, true)
         startFollowing()
-        if (follower?.hasAccess != true) explainNotificationAccess()
+        if (follower?.hasAccess != true) explainNotificationAccess(offerByHand = true)
     }
 
     private fun startFollowing() {
@@ -560,18 +564,27 @@ class SubtitlePlayerService : Service() {
      * Android 13+ how to allow it where it is greyed out (restricted
      * settings), with a button to the setting (docs/plan-player-sync-ui.md,
      * 5.2). On the card rather than in an activity, which the floating
-     * windows would cover.
+     * windows would cover. With [offerByHand], asked for following, the
+     * other button turns following off, back to aligning by hand; else it
+     * only closes the panel.
      */
-    private fun explainNotificationAccess() {
+    private fun explainNotificationAccess(offerByHand: Boolean = false) {
         val why = getString(R.string.player_access_why)
         val text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             why + "\n" + getString(R.string.player_access_restricted)
         } else {
             why
         }
-        overlay?.showPanel(
-            text, getString(R.string.player_access_open), { openNotificationAccess() }, getString(R.string.player_not_now),
-        )
+        if (offerByHand) {
+            overlay?.showPanel(
+                text, getString(R.string.player_access_open), { openNotificationAccess() },
+                getString(R.string.player_access_by_hand), { if (follower != null) toggleFollowing() },
+            )
+        } else {
+            overlay?.showPanel(
+                text, getString(R.string.player_access_open), { openNotificationAccess() }, getString(R.string.player_not_now),
+            )
+        }
     }
 
     /** Open the notification access setting, with the controls folded out of its way. */

@@ -3,13 +3,16 @@ package com.faqxd.subhud.player
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Paint
+import android.os.Build
 import android.os.SystemClock
 import android.text.format.DateUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.ImageButton
@@ -21,6 +24,7 @@ import androidx.core.text.HtmlCompat
 import androidx.core.view.doOnPreDraw
 import com.faqxd.subhud.R
 import com.faqxd.subhud.overlay.OverlayWindow
+import com.faqxd.subhud.overlay.TouchTargets
 import com.faqxd.subhud.subtitle.SubtitleCue
 import java.util.Locale
 import kotlin.math.abs
@@ -42,10 +46,13 @@ import kotlin.math.roundToInt
  *    a panel for longer text ([showPanel]); behind more, following on /
  *    off, the text size and the diagnostics. Minimized, by hand or
  *    [AUTO_HIDE_MS] into playback, it folds into a small dot that a tap
- *    expands. It drags anywhere.
+ *    expands. It drags anywhere. Its small buttons take touches a little
+ *    around them too ([TouchTargets]), and its text grows with the system
+ *    text size only up to [MAX_FONT_SCALE], so it still fits.
  * While the card is out, the subtitle's row drags up and down. Folded,
  * touches pass through the subtitle to the app below, and a double tap
- * anywhere plays or pauses ([onOutsideTouch]).
+ * anywhere plays or pauses ([onOutsideTouch]), which the dot shows for a
+ * moment ([flashPlayback]).
  *
  * The chip says whether and how the subtitles follow the video app
  * ([showFollow]); the info line under the buttons shows a brief note
@@ -123,8 +130,9 @@ class SubtitlePlayerOverlay(
     private val controlsRoot: View = View.inflate(context, R.layout.overlay_subtitle_controls, null)
     private val controlsWindow = OverlayWindow(context, controlsRoot, controlsLayoutParams())
     private val dot: View = controlsRoot.findViewById(R.id.playerDot)
+    private val dotFace: View = controlsRoot.findViewById(R.id.playerDotFace)
     private val dotState: ImageView = controlsRoot.findViewById(R.id.playerDotState)
-    private val card: View = controlsRoot.findViewById(R.id.playerCard)
+    private val card: ViewGroup = controlsRoot.findViewById(R.id.playerCard)
     private val chip: TextView = controlsRoot.findViewById(R.id.playerChip)
     private val seekBar: SeekBar = controlsRoot.findViewById(R.id.playerSeek)
     private val elapsedLabel: TextView = controlsRoot.findViewById(R.id.playerElapsed)
@@ -167,6 +175,14 @@ class SubtitlePlayerOverlay(
         refreshInfo()
     }
     private val autoMinimize = Runnable { setExpanded(false) }
+    // How following goes, on the chip's dot and the folded controls' dot.
+    private var toneTint = ColorStateList.valueOf(ContextCompat.getColor(context, Tone.BY_HAND.colorRes))
+    // The dot shows play or pause after a double tap until this puts its state back.
+    private var flashing = false
+    private val endFlash = Runnable {
+        flashing = false
+        showDotState(R.drawable.status_dot, DOT_STATE_DP, toneTint)
+    }
 
     // Folded, double taps anywhere play or pause (see onOutsideTouch).
     private val doubleTapWindowMs =
@@ -204,7 +220,14 @@ class SubtitlePlayerOverlay(
         }
         dot.setOnTouchListener(controlsWindow.dragListener(clickOnTap = true, onDragEnd = saveControls))
         dot.setOnClickListener { setExpanded(true) }
-        card.setOnTouchListener(controlsWindow.dragListener(onDragEnd = saveControls))
+        // Touches on the card's blank space near a small control are that control's.
+        val cardTargets = TouchTargets(
+            card,
+            SMALL_CONTROLS.map { controlsRoot.findViewById<View>(it) },
+            (MIN_TOUCH_DP * density).roundToInt(),
+        )
+        val cardDrag = controlsWindow.dragListener(onDragEnd = saveControls)
+        card.setOnTouchListener { view, event -> cardTargets.onTouch(event) || cardDrag.onTouch(view, event) }
         // Touches going down in the app below arrive here as ACTION_OUTSIDE.
         controlsRoot.setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) onOutsideTouch(event.eventTime)
@@ -255,6 +278,7 @@ class SubtitlePlayerOverlay(
         // The outline layer strokes the glyphs; the fill layer on top has the same layout.
         outline.paint.style = Paint.Style.STROKE
         outline.paint.strokeJoin = Paint.Join.ROUND
+        capFontScale(controlsRoot)
         setSpeed(1.0)
         setCardWidth()
         applyStyle()
@@ -277,6 +301,7 @@ class SubtitlePlayerOverlay(
         controlsRoot.removeCallbacks(confirmDoubleTap)
         infoLabel.removeCallbacks(hideNote)
         textRoot.removeCallbacks(reveal)
+        dotState.removeCallbacks(endFlash)
         textWindow.detach()
         controlsWindow.detach()
     }
@@ -444,13 +469,33 @@ class SubtitlePlayerOverlay(
         followBtn.setBackgroundResource(if (on) R.drawable.overlay_btn_primary else R.drawable.overlay_btn_secondary)
         followBtn.contentDescription = context.getString(if (on) R.string.player_follow_stop else R.string.player_follow_start)
         chip.text = chipText
-        val toneColor = ColorStateList.valueOf(ContextCompat.getColor(context, tone.colorRes))
-        chip.compoundDrawableTintList = toneColor
-        dotState.imageTintList = toneColor
+        toneTint = ColorStateList.valueOf(ContextCompat.getColor(context, tone.colorRes))
+        chip.compoundDrawableTintList = toneTint
+        if (!flashing) dotState.imageTintList = toneTint
         followDetail = detail
         refreshInfo()
         setUsable(speedBtn, !followsVideo)
         setUsable(playBtn, !followsVideo || canPlayPause)
+    }
+
+    /**
+     * A double tap on the folded controls played the subtitles ([playing])
+     * or paused them: say so for a moment on the dot, its play or pause
+     * sign in place of the state, with a light tap of haptic feedback.
+     */
+    fun flashPlayback(playing: Boolean) {
+        flashing = true
+        val sign = if (playing) R.drawable.ic_player_play else R.drawable.ic_player_pause
+        showDotState(sign, DOT_SIGN_DP, ColorStateList.valueOf(ContextCompat.getColor(context, R.color.hud_text_primary)))
+        dot.performHapticFeedback(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.VIRTUAL_KEY
+            }
+        )
+        dotState.removeCallbacks(endFlash)
+        dotState.postDelayed(endFlash, FLASH_MS)
     }
 
     /**
@@ -513,6 +558,29 @@ class SubtitlePlayerOverlay(
         if (expanded && playing && readout.visibility != View.VISIBLE && panel.visibility != View.VISIBLE) {
             controlsRoot.postDelayed(autoMinimize, AUTO_HIDE_MS)
         }
+    }
+
+    /** Show [drawable] at the folded controls' dot's center, [sizeDp] across, tinted [tint]. */
+    private fun showDotState(drawable: Int, sizeDp: Int, tint: ColorStateList) {
+        val size = (sizeDp * density).roundToInt()
+        dotState.layoutParams = dotState.layoutParams.apply {
+            width = size
+            height = size
+        }
+        dotState.setImageResource(drawable)
+        dotState.imageTintList = tint
+    }
+
+    /**
+     * The control window has a fixed width and its buttons fixed sizes, so
+     * its text grows with the system text size only up to
+     * [MAX_FONT_SCALE]; beyond that it stays as large as there.
+     */
+    private fun capFontScale(view: View) {
+        val scale = context.resources.configuration.fontScale
+        if (scale <= MAX_FONT_SCALE) return
+        if (view is TextView) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, view.textSize * MAX_FONT_SCALE / scale)
+        if (view is ViewGroup) for (i in 0 until view.childCount) capFontScale(view.getChildAt(i))
     }
 
     /** Let [view] be used or not, dimmed while not. */
@@ -643,11 +711,14 @@ class SubtitlePlayerOverlay(
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         outline.paint.strokeWidth = outline.textSize * OUTLINE_WIDTH_RATIO
         outline.invalidate()
-        // The background opacity setting: the subtitle's box, the card and the dot.
-        val opacity = (settings.bgOpacity.coerceIn(0f, 1f) * 255).roundToInt()
-        box.background?.mutate()?.alpha = opacity
-        card.background?.mutate()?.alpha = opacity
-        dot.background?.mutate()?.alpha = opacity
+        // The background opacity setting: the subtitle's box, the card and
+        // the dot. The outlined subtitle reads on any video without its box,
+        // but the card's text and the dot need some background.
+        val opacity = settings.bgOpacity.coerceIn(0f, 1f)
+        val controlsOpacity = opacity.coerceAtLeast(MIN_CONTROLS_OPACITY)
+        box.background?.mutate()?.alpha = (opacity * 255).roundToInt()
+        card.background?.mutate()?.alpha = (controlsOpacity * 255).roundToInt()
+        dotFace.background?.mutate()?.alpha = (controlsOpacity * 255).roundToInt()
         // A larger text size may need a taller window, as a longer subtitle does.
         if (textRoot.isShown) showText()
     }
@@ -727,5 +798,24 @@ class SubtitlePlayerOverlay(
         const val PLACEHOLDER_ALPHA = 0.6f
         /** Opacity of a control that can't be used now. */
         const val UNUSABLE_ALPHA = 0.4f
+        /** The card's and the dot's background stay at least this opaque, whatever the setting. */
+        const val MIN_CONTROLS_OPACITY = 0.5f
+        /** The largest system text size (font scale) the control window's text follows. */
+        const val MAX_FONT_SCALE = 1.3f
+        /** Small controls take touches over at least this much across and down, where the card is blank. */
+        const val MIN_TOUCH_DP = 48
+        /** The controls that take touches around them on the card; the progress bar is thin too. */
+        val SMALL_CONTROLS = intArrayOf(
+            R.id.playerChip, R.id.playerMoreBtn, R.id.playerMinimizeBtn, R.id.playerCloseBtn,
+            R.id.playerSeek, R.id.playerSpeedBtn,
+            R.id.playerPrevBtn, R.id.playerBackBtn, R.id.playerPlayBtn, R.id.playerForwardBtn, R.id.playerNextBtn,
+            R.id.playerResetBtn, R.id.playerPanelSecondary, R.id.playerPanelPrimary,
+            R.id.playerFollowBtn, R.id.playerSmallerBtn, R.id.playerLargerBtn, R.id.playerSessionsBtn,
+        )
+        /** Size of the folded controls' state dot, and of the play or pause sign shown in its place. */
+        const val DOT_STATE_DP = 10
+        const val DOT_SIGN_DP = 14
+        /** How long the dot shows play or pause after a double tap. */
+        const val FLASH_MS = 1_000L
     }
 }

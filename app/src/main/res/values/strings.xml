@@ -42,7 +42,7 @@
     <string name="player_chip_other_video">%1$s: new video</string>
     <string name="player_chip_on">Following %1$s</string>
     <string name="player_chip_switchable">Following %1$s ⇄</string>
-    <string name="player_detail_off">By hand: late? Tap Next line. Early? Previous line.</string>
+    <string name="player_detail_off">Late? Tap Next line. Early? Previous line.</string>
     <string name="player_detail_no_access">Tap the chip to allow notification access and follow the video app</string>
     <string name="player_detail_waiting">No video playing: align by hand meanwhile</string>
     <string name="player_detail_no_position">%1$s gives no position: align by hand meanwhile</string>
@@ -60,6 +60,7 @@
     <string name="player_access_restricted">Greyed out? Tap it once, then go to App info → ⋮ (top right) → Allow restricted settings, and come back to turn it on.</string>
     <string name="player_access_open">Open setting</string>
     <string name="player_not_now">Not now</string>
+    <string name="player_access_by_hand">Align by hand</string>
     <string name="player_follow_no_settings">Can\'t open the notification access setting. Look for \"Notification access\" in Settings.</string>
     <string name="player_sessions">Media sessions readout</string>
     <string name="player_sessions_label">Diagnostics</string>

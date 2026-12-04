@@ -40,7 +40,7 @@
     <string name="player_chip_other_video">%1$s 换了视频</string>
     <string name="player_chip_on">跟随 %1$s</string>
     <string name="player_chip_switchable">跟随 %1$s ⇄</string>
-    <string name="player_detail_off">手动对齐：慢了点「下一句」，快了点「上一句」</string>
+    <string name="player_detail_off">慢了点「下一句」，快了点「上一句」</string>
     <string name="player_detail_no_access">点胶囊开启通知使用权，就能跟随视频 App</string>
     <string name="player_detail_waiting">没有正在播放的视频，字幕暂时手动对齐</string>
     <string name="player_detail_no_position">%1$s 没报播放位置，字幕暂时手动对齐</string>
@@ -58,6 +58,7 @@
     <string name="player_access_restricted">开关是灰色、点不动的话：先点一下它，再到 应用信息 → 右上角 ⋮ →「允许受限设置」，回来再打开。</string>
     <string name="player_access_open">去开启</string>
     <string name="player_not_now">取消</string>
+    <string name="player_access_by_hand">改用手动</string>
     <string name="player_follow_no_settings">打不开通知使用权设置，请在系统设置里搜索「通知使用权」。</string>
     <string name="player_sessions">媒体会话读数</string>
     <string name="player_sessions_label">诊断</string>
