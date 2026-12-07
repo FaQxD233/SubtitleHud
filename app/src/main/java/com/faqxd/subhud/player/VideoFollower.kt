@@ -19,7 +19,7 @@ import com.faqxd.subhud.subtitle.VideoTime
  * picked ([cycle]) it keeps to whatever plays. The subtitles wait
  * ([Video.hold]) through an ad, a session without seeking whose app has
  * offered seeking before, and through another video, a title other than
- * the first one its app showed for these subtitles. After a drag they
+ * the first one its app played for these subtitles. After a drag they
  * wait as long as the app's videos took to load after drags before
  * ([DragWait], docs/plan-player-sync-ui.md, 3.1).
  *
@@ -137,7 +137,7 @@ class VideoFollower(
         evaluate()
     }
 
-    /** New subtitles: the next video each app shows is theirs. */
+    /** New subtitles: the next video each app plays is theirs. */
     fun forgetVideos() {
         titles.clear()
         evaluate()
@@ -163,7 +163,8 @@ class VideoFollower(
         learnSeeking(app, state)
         val showsAd = state != null && state.state != PlaybackState.STATE_NONE &&
             (state.actions and PlaybackState.ACTION_SEEK_TO) == 0L && app in seekableApps
-        val hold = if (showsAd) Hold.AD else otherVideo(app, title(session))
+        val playing = state != null && VideoTime.isPlaying(state.state, state.playbackSpeed)
+        val hold = if (showsAd) Hold.AD else otherVideo(app, title(session), playing)
         return Video(watcher.label(app) ?: app, state, hold, dragHolds[session.sessionToken])
     }
 
@@ -209,13 +210,19 @@ class VideoFollower(
     )
 
     /**
-     * Whether [title] is another video than the one [app] showed first for
-     * these subtitles; the first one it shows becomes theirs. No title
-     * (not loaded yet) is no change.
+     * Whether [title] is another video than the one [app] played first for
+     * these subtitles; the first one it plays ([playing]) becomes theirs.
+     * No title (not loaded yet) is no change, and neither is any title
+     * before one played: a video left paused from before, say the last
+     * episode, isn't the subtitles' yet.
      */
-    private fun otherVideo(app: String, title: String?): Hold? {
+    private fun otherVideo(app: String, title: String?, playing: Boolean): Hold? {
         if (title == null) return null
-        val expected = titles.getOrPut(app) { title }
+        val expected = titles[app]
+        if (expected == null) {
+            if (playing) titles[app] = title
+            return null
+        }
         return if (title == expected) null else Hold.OTHER_VIDEO
     }
 
