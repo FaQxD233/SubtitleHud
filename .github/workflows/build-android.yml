@@ -8,10 +8,10 @@ on:
         required: true
         default: 'v0.1.0'
       create_release:
-        description: '创建 GitHub Release'
+        description: '创建 GitHub Release（开发包 vX.Y.Z-ciN 不勾）'
         required: true
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: write

@@ -9,6 +9,9 @@ build/
 .externalNativeBuild
 .cxx
 
+# APKs downloaded from CI
+*.apk
+
 # Keystore
 *.jks
 *.keystore
