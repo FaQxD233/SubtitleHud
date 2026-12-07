@@ -84,6 +84,7 @@
     <string name="player_detail_no_position">%1$s 没报播放位置，字幕暂时手动对齐</string>
     <string name="player_detail_ad">%1$s 在放广告，字幕等着</string>
     <string name="player_detail_other_video">%1$s 换了视频，点胶囊接着跟</string>
+    <string name="player_detail_elsewhere">%1$s 在播放，字幕还跟着 %2$s；点胶囊切过去</string>
     <string name="player_offset_none">对齐：未调</string>
     <string name="player_offset_early">对齐：字幕提前 %1$s 秒</string>
     <string name="player_offset_late">对齐：字幕推后 %1$s 秒</string>

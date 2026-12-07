@@ -14,17 +14,21 @@ import com.faqxd.subhud.subtitle.VideoTime
  * Which video app the subtitle player follows, and how its video stands
  * (docs/plan-mediasession-sync.md, 4.2 and 4.4).
  *
- * It follows the session the system lists first and keeps to it while it
- * is listed, unless it doesn't play and another one does; one the user
- * picked ([cycle]) it keeps to whatever plays. The subtitles wait
- * ([Video.hold]) through an ad, a session without seeking whose app has
- * offered seeking before, and through another video, a title other than
- * the first one its app played for these subtitles. After a drag they
- * wait as long as the app's videos took to load after drags before
- * ([DragWait], docs/plan-player-sync-ui.md, 3.1).
+ * [FollowChoice] picks the session (docs/plan-encoding-open-with-app-lock.md,
+ * 4): following an app the user aligned the subtitles with ([markAligned]),
+ * it stays with it while another app plays, which [elsewhereApp] offers
+ * instead; following another app, it moves on to one that plays. One the
+ * user picked ([cycle], [followElsewhere]) it keeps to whatever plays.
+ *
+ * The subtitles wait ([Video.hold]) through an ad, a session without
+ * seeking whose app has offered seeking before, and through another
+ * video, a title other than the first one its app played for these
+ * subtitles. After a drag they wait as long as the app's videos took to
+ * load after drags before ([DragWait], docs/plan-player-sync-ui.md, 3.1).
  *
  * [onChange] runs whenever any of it may have changed, [onNote] says what
- * the drag waits did, for the media sessions readout. Main thread only.
+ * the drag waits and alignments did, for the media sessions readout.
+ * Main thread only.
  */
 class VideoFollower(
     private val context: Context,
@@ -71,8 +75,12 @@ class VideoFollower(
 
     private val watcher = MediaSessionWatcher(context, handler, Events())
     private var current: MediaController? = null
-    // Picked by the user: kept while it is listed, whatever plays.
-    private var pinned = false
+    // Picked by the user on the chip: kept while it is listed, whatever plays.
+    private var picked: MediaSession.Token? = null
+    // Another app's session that plays while the followed one doesn't (FollowChoice).
+    private var elsewhere: MediaController? = null
+    // Packages the user aligned the subtitles with (kept across runs): following one, the subtitles stay with it.
+    private val alignedApps = PlayerSettings.alignedApps(context).toHashSet()
     // By package: the title of the video the subtitles are for.
     private val titles = HashMap<String, String>()
     // Packages whose sessions offered seeking (kept across runs); there, a session without it shows an ad.
@@ -96,6 +104,14 @@ class VideoFollower(
     val sessionCount: Int
         get() = watcher.sessions.size
 
+    /**
+     * The app of another session that plays while the followed one
+     * doesn't, which [followElsewhere] switches to; null while there is
+     * none. Its name, or its package name where it isn't visible.
+     */
+    val elsewhereApp: String?
+        get() = elsewhere?.packageName?.let { watcher.label(it) ?: it }
+
     /** Start following, or catch up, e.g. once access was granted. False without access. */
     fun refresh(): Boolean {
         hasAccess = watcher.refresh()
@@ -107,6 +123,8 @@ class VideoFollower(
     fun stop() {
         watcher.stop()
         current = null
+        picked = null
+        elsewhere = null
         video = null
         drags.clear()
         dragHolds.clear()
@@ -125,8 +143,30 @@ class VideoFollower(
         val sessions = watcher.sessions
         if (sessions.size < 2) return
         val index = sessions.indexOfFirst { it.sessionToken == current?.sessionToken }
-        current = sessions[(index + 1) % sessions.size]
-        pinned = true
+        val next = sessions[(index + 1) % sessions.size]
+        current = next
+        picked = next.sessionToken
+        evaluate()
+    }
+
+    /** Follow the session of [elsewhereApp] instead, and keep to it. */
+    fun followElsewhere() {
+        val other = elsewhere ?: return
+        current = other
+        picked = other.sessionToken
+        evaluate()
+    }
+
+    /**
+     * The user aligned the subtitles with the video followed: its app is
+     * one they stay with from now on, also in later runs
+     * (docs/plan-encoding-open-with-app-lock.md, 4).
+     */
+    fun markAligned() {
+        val app = current?.packageName ?: return
+        if (!alignedApps.add(app)) return
+        PlayerSettings.saveAlignedApps(context, alignedApps)
+        onNote("$app aligned with: the subtitles stay with it")
         evaluate()
     }
 
@@ -143,16 +183,20 @@ class VideoFollower(
         evaluate()
     }
 
-    /** Choose the session to follow and size up its video, then tell [onChange]. */
+    /** Choose the session to follow ([FollowChoice]) and size up its video, then tell [onChange]. */
     private fun evaluate() {
         val sessions = watcher.sessions
-        val kept = current?.let { followed -> sessions.firstOrNull { it.sessionToken == followed.sessionToken } }
-        if (kept == null) pinned = false
-        current = when {
-            kept == null -> sessions.firstOrNull()
-            pinned || isPlaying(kept) -> kept
-            else -> sessions.firstOrNull { isPlaying(it) } ?: kept
-        }
+        if (sessions.none { it.sessionToken == picked }) picked = null
+        val choice = FollowChoice.choose(
+            sessions.map { FollowChoice.Session(it.sessionToken, it.packageName, isPlaying(it)) },
+            current?.sessionToken,
+            // Still known when its session is gone: another session of its app may take over.
+            current?.packageName,
+            picked,
+            alignedApps,
+        )
+        current = sessions.firstOrNull { it.sessionToken == choice.followed?.id }
+        elsewhere = sessions.firstOrNull { it.sessionToken == choice.elsewhere?.id }
         video = current?.let { describe(it) }
         onChange()
     }

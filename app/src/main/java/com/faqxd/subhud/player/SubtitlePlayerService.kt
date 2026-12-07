@@ -132,6 +132,7 @@ class SubtitlePlayerService : Service() {
             if (tracking) offset += deltaMs else clock.shift(deltaMs)
             overlay?.showShift(deltaMs)
             render()
+            markAligned()
         }
 
         override fun onSeek(positionMs: Long) = moveTo(positionMs)
@@ -162,7 +163,7 @@ class SubtitlePlayerService : Service() {
 
         override fun onFollowClicked() = toggleFollowing()
 
-        // What following needs now: on, access, the other video, another app; else back to by hand.
+        // What following needs now: on, access, the other video, the app that plays, another app; else back to by hand.
         override fun onChipClicked() {
             val running = follower
             when {
@@ -170,6 +171,8 @@ class SubtitlePlayerService : Service() {
                 // Back from granting access, it follows from now on; else say why it can't.
                 !running.hasAccess -> if (!running.refresh()) explainNotificationAccess(offerByHand = true)
                 video?.hold == VideoFollower.Hold.OTHER_VIDEO -> running.acceptVideo()
+                // As the info line offers it.
+                elsewhereOffered() != null -> running.followElsewhere()
                 running.sessionCount > 1 -> running.cycle()
                 else -> toggleFollowing()
             }
@@ -180,6 +183,7 @@ class SubtitlePlayerService : Service() {
             overlay?.showShift(-offset)
             offset = 0L
             render()
+            markAligned()
         }
 
         override fun onSessionsClicked() = toggleProbe()
@@ -378,6 +382,29 @@ class SubtitlePlayerService : Service() {
         val target = positionMs.coerceIn(0L, timeline.durationMs)
         if (tracking) offset = target - clock.position() else clock.seekTo(target)
         render()
+        markAligned()
+    }
+
+    /**
+     * The user aligned the subtitles (previous / next line, ±0.5 s, the
+     * progress bar, reset): while they follow a video, its app is one they
+     * stay with from now on ([VideoFollower.markAligned]).
+     */
+    private fun markAligned() {
+        if (tracking) follower?.markAligned()
+    }
+
+    /**
+     * The app of another session that plays while the followed video
+     * doesn't, which the chip switches to and the info line says so
+     * (docs/plan-encoding-open-with-app-lock.md, 4); null when not offered,
+     * also while the followed one waits through an ad or for its video.
+     */
+    private fun elsewhereOffered(): String? {
+        val running = follower ?: return null
+        val followed = video ?: return null
+        if (!running.hasAccess || !followed.positionKnown || followed.hold != null) return null
+        return running.elsewhereApp
     }
 
     /** How far the subtitles run ahead of the clock: the offset while it keeps a video's position. */
@@ -514,7 +541,10 @@ class SubtitlePlayerService : Service() {
                 getString(R.string.player_chip_other_video, followed.app), Tone.WAITING,
                 getString(R.string.player_detail_other_video, followed.app),
             )
-            running.sessionCount > 1 -> Triple(getString(R.string.player_chip_switchable, followed.app), Tone.FOLLOWING, null)
+            running.sessionCount > 1 -> Triple(
+                getString(R.string.player_chip_switchable, followed.app), Tone.FOLLOWING,
+                elsewhereOffered()?.let { getString(R.string.player_detail_elsewhere, it, followed.app) },
+            )
             else -> Triple(getString(R.string.player_chip_on, followed.app), Tone.FOLLOWING, null)
         }
         shown.showFollow(running != null, chip, tone, detail, tracking, followed?.canPlayPause == true)

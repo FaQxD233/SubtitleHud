@@ -78,6 +78,7 @@ class MediaSessionProbe(private val context: Context, handler: Handler) {
         val granted = MediaListenerService.isGranted(context)
         append(accessText(granted)).append(", listener ").append(MediaListenerService.state.name.lowercase(Locale.US))
         problem?.let { append('\n').append(it) }
+        append("\naligned: ").append(alignedText(brief = true))
         val sessions = watcher.sessions
         if (problem == null && sessions.isEmpty()) append("\nno active session")
         sessions.forEachIndexed { i, session ->
@@ -102,6 +103,7 @@ class MediaSessionProbe(private val context: Context, handler: Handler) {
         append(", listener ").append(MediaListenerService.state.name.lowercase(Locale.US))
         problem?.let { append(", ").append(it) }
         appendLine()
+        appendLine("aligned with: ${alignedText(brief = false)}")
         val sessions = watcher.sessions
         if (sessions.isEmpty()) appendLine("no session watched")
         sessions.forEachIndexed { i, session ->
@@ -152,6 +154,16 @@ class MediaSessionProbe(private val context: Context, handler: Handler) {
             previous.position, previous.lastPositionUpdateTime, previous.playbackSpeed, playing(previous),
             state.position, state.lastPositionUpdateTime,
         )
+    }
+
+    /**
+     * The apps the user aligned the subtitles with, which following stays
+     * with ([FollowChoice]): their package names, cut short if [brief].
+     */
+    private fun alignedText(brief: Boolean): String {
+        val apps = PlayerSettings.alignedApps(context).sorted()
+        if (apps.isEmpty()) return "none"
+        return apps.joinToString(", ") { if (brief) short(it) else it }
     }
 
     /** The wait after a drag [app]'s samples make, and the samples; null before the first. */

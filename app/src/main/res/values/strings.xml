@@ -86,6 +86,7 @@
     <string name="player_detail_no_position">%1$s gives no position: align by hand meanwhile</string>
     <string name="player_detail_ad">%1$s shows an ad: the subtitles wait</string>
     <string name="player_detail_other_video">%1$s plays another video: tap the chip to follow it</string>
+    <string name="player_detail_elsewhere">%1$s is playing; the subtitles stay with %2$s. Tap the chip to switch</string>
     <string name="player_offset_none">Offset: none</string>
     <string name="player_offset_early">Offset: subtitles %1$s s early</string>
     <string name="player_offset_late">Offset: subtitles %1$s s late</string>

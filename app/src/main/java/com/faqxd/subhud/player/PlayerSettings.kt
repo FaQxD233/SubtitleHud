@@ -38,6 +38,7 @@ data class PlayerSettings(
         private const val KEY_PLAYER_HINT_SHOWN = "player_hint_shown"
         private const val KEY_PLAYER_FOLLOW_VIDEO = "player_follow_video"
         private const val KEY_PLAYER_SEEKABLE_APPS = "player_seekable_apps"
+        private const val KEY_PLAYER_ALIGNED_APPS = "player_aligned_apps"
         // Followed by the package name.
         private const val KEY_PLAYER_DRAG_SAMPLES = "player_drag_samples_"
 
@@ -102,6 +103,19 @@ data class PlayerSettings(
         fun saveSeekableApps(context: Context, apps: Set<String>) {
             // A copy: a set handed to the preferences must not change afterwards.
             prefs(context).edit { putStringSet(KEY_PLAYER_SEEKABLE_APPS, apps.toHashSet()) }
+        }
+
+        /**
+         * Packages of the apps the user aligned the subtitles with while
+         * following them: following one, the subtitles don't move to an app
+         * that isn't among them (see [FollowChoice]).
+         */
+        fun alignedApps(context: Context): Set<String> =
+            prefs(context).getStringSet(KEY_PLAYER_ALIGNED_APPS, null)?.toSet() ?: emptySet()
+
+        fun saveAlignedApps(context: Context, apps: Set<String>) {
+            // A copy: a set handed to the preferences must not change afterwards.
+            prefs(context).edit { putStringSet(KEY_PLAYER_ALIGNED_APPS, apps.toHashSet()) }
         }
 
         /**
