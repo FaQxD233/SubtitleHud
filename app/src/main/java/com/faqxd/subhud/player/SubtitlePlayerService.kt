@@ -90,6 +90,16 @@ class SubtitlePlayerService : Service() {
     private val dragResync = Runnable {
         video?.takeIf { tracking && it.positionKnown }?.let { syncToVideo(it, force = true) }
     }
+    // What is kept of the subtitle playing as of the last [savePosition], not to write it again unchanged.
+    private var saved: SubtitlePositions.Kept? = null
+    // Keeps the position every [SAVE_EVERY_MS]: a process the system kills, say
+    // when recent apps are cleared, never gets to onDestroy.
+    private val saveTick = object : Runnable {
+        override fun run() {
+            savePosition()
+            handler.postDelayed(this, SAVE_EVERY_MS)
+        }
+    }
 
     // The text size and background opacity apply while playing. The
     // framework holds the listener only weakly, so keep a field reference.
@@ -102,6 +112,8 @@ class SubtitlePlayerService : Service() {
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (!tracking && clock.isPlaying) togglePlayback()
+            // Some systems clear apps once the screen is off.
+            savePosition()
         }
     }
 
@@ -238,6 +250,7 @@ class SubtitlePlayerService : Service() {
         unregisterReceiver(screenOffReceiver)
         handler.removeCallbacks(tick)
         handler.removeCallbacks(dragResync)
+        handler.removeCallbacks(saveTick)
         probe?.stop()
         probe = null
         handler.removeCallbacks(probeTick)
@@ -265,6 +278,7 @@ class SubtitlePlayerService : Service() {
         // Where it stopped last time, and its offset from the video, which
         // comes back with it (docs/plan-player-sync-ui.md, 5.3).
         val kept = SubtitlePositions.get(this, key)
+        saved = kept
         offset = kept?.offsetMs ?: 0L
         offsetKeptToShow = offset != 0L
         startForegroundWithType()
@@ -272,7 +286,7 @@ class SubtitlePlayerService : Service() {
         if (fresh) {
             if (PlayerSettings.followVideo(this) && MediaListenerService.isGranted(this)) startFollowing()
         } else {
-            // The next video each app shows is the new subtitles'.
+            // The next video each app plays is the new subtitles'.
             follower?.forgetVideos()
         }
         // Following a video, the clock keeps its position.
@@ -293,6 +307,8 @@ class SubtitlePlayerService : Service() {
             stopSelf()
             return
         }
+        handler.removeCallbacks(saveTick)
+        handler.postDelayed(saveTick, SAVE_EVERY_MS)
         // Another subtitle opened over a running player starts out as a new player would.
         shown.showNewSubtitles()
         shown.setSpeed(clock.rate)
@@ -329,6 +345,7 @@ class SubtitlePlayerService : Service() {
         }
         render()
         updateNotification()
+        if (!clock.isPlaying) savePosition()
     }
 
     /** Play or pause: the followed video, which the subtitles then follow; else the subtitles' own clock. */
@@ -506,13 +523,18 @@ class SubtitlePlayerService : Service() {
 
     /**
      * Remember where playback of the subtitle is, unless it played to the
-     * end or had barely begun, and its offset from the video.
+     * end or had barely begun, and its offset from the video: on closing
+     * and on switching to another subtitle, on pausing, when the screen
+     * goes off, and every [SAVE_EVERY_MS]. Unchanged, it isn't written.
      */
     private fun savePosition() {
         if (key.isEmpty()) return
         val position = subtitlePosition()
         val worthKeeping = position >= RESUME_MIN_MS && position < timeline.durationMs
-        SubtitlePositions.put(this, key, if (worthKeeping) position else null, offset)
+        val kept = SubtitlePositions.Kept(if (worthKeeping) position else null, offset)
+        if (kept == saved) return
+        SubtitlePositions.put(this, key, kept.positionMs, kept.offsetMs)
+        saved = kept
     }
 
     /**
@@ -699,6 +721,8 @@ class SubtitlePlayerService : Service() {
         private const val RESTART_LINE_AFTER_MS = 1_000L
         /** Stopped earlier than this into a subtitle, it starts from the beginning next time. */
         private const val RESUME_MIN_MS = 10_000L
+        /** The position is kept this often while the player runs (see [savePosition]). */
+        private const val SAVE_EVERY_MS = 10_000L
         /** The speed button steps through these, from the slowest again after the fastest. */
         private val SPEEDS = doubleArrayOf(0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
         private const val REQUEST_NOTIFICATIONS = 1
