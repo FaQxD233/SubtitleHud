@@ -35,7 +35,11 @@
         android:theme="@style/Theme.SubtitleHud"
         tools:targetApi="34">
 
-        <!-- The launch page; the player's notification brings it back. -->
+        <!--
+            The launch page; the player's notification brings it back. It
+            also plays subtitle files other apps open with it or share to it
+            (docs/plan-encoding-open-with-app-lock.md, 3).
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -43,6 +47,166 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--
+                Open with, by type: the subtitle types, and text/plain, which
+                is what Android's own table gives .srt on most phones. With a
+                type and no scheme, content: and file: addresses match.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/x-subrip" />
+                <data android:mimeType="text/vtt" />
+                <data android:mimeType="text/x-ssa" />
+                <data android:mimeType="text/x-ass" />
+                <data android:mimeType="application/x-ass" />
+                <data android:mimeType="application/x-ssa" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <!--
+                Open with, by name, whatever type the file was given (.ass,
+                .ssa and .vtt are in no table, so mostly
+                application/octet-stream), where the address shows the name.
+                A path only counts with a scheme and a host. pathPattern
+                doesn't backtrack: ".*\\.srt" stops at the first dot, so a
+                pattern for each number of dots before the extension (up to
+                six), lower and upper case. Not pathSuffix: before Android 12
+                it is ignored, and every file would match. This filter is for
+                Intents with a type...
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.srt" />
+                <data android:pathPattern=".*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\.ass" />
+                <data android:pathPattern=".*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.SSA" />
+            </intent-filter>
+
+            <!-- ...and this one for those without (some file: addresses). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\\.srt" />
+                <data android:pathPattern=".*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.srt" />
+                <data android:pathPattern=".*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.SRT" />
+                <data android:pathPattern=".*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.VTT" />
+                <data android:pathPattern=".*\\.ass" />
+                <data android:pathPattern=".*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.ass" />
+                <data android:pathPattern=".*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.ASS" />
+                <data android:pathPattern=".*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.ssa" />
+                <data android:pathPattern=".*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\.SSA" />
+                <data android:pathPattern=".*\\..*\\..*\\..*\\..*\\..*\\.SSA" />
+            </intent-filter>
+
+            <!--
+                Share to: the file comes in EXTRA_STREAM, whose name no filter
+                sees, so by type only: the subtitle types and
+                application/octet-stream (.ass, .ssa, .vtt). Not text/plain,
+                which any shared text or link has.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/x-subrip" />
+                <data android:mimeType="text/vtt" />
+                <data android:mimeType="text/x-ssa" />
+                <data android:mimeType="text/x-ass" />
+                <data android:mimeType="application/x-ass" />
+                <data android:mimeType="application/x-ssa" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 

@@ -23,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -58,7 +59,9 @@ import kotlin.math.roundToInt
  * apps, or one opened before; the subtitle's text size and background
  * opacity, with a preview drawn as the subtitle itself is; and whether
  * each permission is on. The player's notification brings it back, and
- * while the page shows, the player's controls fold out of its way.
+ * while the page shows, the player's controls fold out of its way. It
+ * also plays subtitle files other apps open with it or share to it
+ * ([openIncoming]).
  */
 class MainActivity : AppCompatActivity() {
 
@@ -161,6 +164,36 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+        // Rebuilt (rotation, dark mode), the page gets the same Intent again: its file plays only once.
+        if (savedInstanceState == null) openIncoming(intent)
+    }
+
+    // Open with or share to while the page is open (singleTask).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openIncoming(intent)
+    }
+
+    /**
+     * Play the subtitle file another app opened with this one or shared to
+     * it (docs/plan-encoding-open-with-app-lock.md, 3), if [intent] brings
+     * one: opened, in its address; shared, in EXTRA_STREAM (or its clip).
+     * Not when the page is reopened from recent apps, which hands it the
+     * Intent it was started with again. The file is read here, where the
+     * other app's read permission was granted; the player only gets the
+     * cues.
+     */
+    private fun openIncoming(intent: Intent?) {
+        if (intent == null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            else -> null
+        } ?: return
+        playSubtitleFile(uri, fromRecent = false)
     }
 
     override fun onResume() {
