@@ -18,35 +18,85 @@ object SubtitleText {
         }
     }
 
-    /** Simplified Chinese (a superset of GBK and GB2312); UTF-8 on a device without it. */
-    private val GB18030: Charset = charset("GB18030", "GBK") ?: Charsets.UTF_8
+    /** Simplified Chinese (a superset of GBK and GB2312), if the device has it. */
+    private val GB18030_OR_NULL: Charset? = charset("GB18030", "GBK")
+    /** Simplified Chinese; UTF-8 on a device without it. */
+    private val GB18030: Charset = GB18030_OR_NULL ?: Charsets.UTF_8
     /** Traditional Chinese. */
     private val BIG5: Charset? = charset("Big5")
     /** Japanese, as Windows writes it (with its extra symbols), else plain Shift_JIS. */
     private val SHIFT_JIS: Charset? = charset("windows-31j", "Shift_JIS")
+    /** Korean; only picked by hand. */
+    private val EUC_KR: Charset? = charset("EUC-KR")
+    /** Russian and other Cyrillic text; only picked by hand. */
+    private val WINDOWS_1251: Charset? = charset("windows-1251")
     /** Western European text, whose curly quotes ISO-8859-1 lacks. */
     private val WINDOWS_1252: Charset = charset("windows-1252") ?: Charsets.ISO_8859_1
 
     /**
-     * The text of a subtitle file. A byte order mark decides (UTF-8,
+     * The charsets the user may pick by hand when the one [detect] chose
+     * reads wrong, those the device has: all of them read ASCII as ASCII,
+     * so the timing of a subtitle file reads in any, and only its text
+     * shows whether one is right. UTF-16 isn't among them: with a byte
+     * order mark it is never mistaken, and without one it is rare.
+     */
+    val MANUAL_CHARSETS: List<Charset> = listOfNotNull(
+        Charsets.UTF_8, GB18030_OR_NULL, BIG5, SHIFT_JIS, EUC_KR, WINDOWS_1251, WINDOWS_1252,
+    ).distinct()
+
+    /**
+     * The charset of a subtitle file. A byte order mark decides (UTF-8,
      * UTF-16LE, UTF-16BE); without one, UTF-16 is recognized by its zero
      * bytes, then UTF-8 is tried (a few damaged bytes allowed), and any
-     * other file is read as Simplified Chinese (GB18030, which covers GBK
+     * other file is taken as Simplified Chinese (GB18030, which covers GBK
      * and GB2312), Traditional Chinese (Big5), Japanese (Shift_JIS) or
      * Western European text (Windows-1252), whichever fits it best.
      */
-    fun decode(bytes: ByteArray): String {
+    fun detect(bytes: ByteArray): Charset {
         fun startsWith(vararg prefix: Int) =
             bytes.size >= prefix.size && prefix.indices.all { bytes[it] == prefix[it].toByte() }
         return when {
-            startsWith(0xEF, 0xBB, 0xBF) -> String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
-            startsWith(0xFF, 0xFE) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
-            startsWith(0xFE, 0xFF) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
-            else -> utf16WithoutBom(bytes)?.let { String(bytes, it) }
-                ?: utf8(bytes)
-                ?: String(bytes, legacyCharset(bytes))
+            startsWith(0xEF, 0xBB, 0xBF) -> Charsets.UTF_8
+            startsWith(0xFF, 0xFE) -> Charsets.UTF_16LE
+            startsWith(0xFE, 0xFF) -> Charsets.UTF_16BE
+            else -> utf16WithoutBom(bytes)
+                ?: Charsets.UTF_8.takeIf { isUtf8(bytes) }
+                ?: legacyCharset(bytes)
         }
     }
+
+    /** The text of a subtitle file, in the charset [detect] tells. */
+    fun decode(bytes: ByteArray): String = decode(bytes, detect(bytes))
+
+    /**
+     * [bytes] read as [charset]. A byte order mark that reads as one in it
+     * is dropped (only the decoded U+FEFF, so no bytes of another charset
+     * are cut off), and bytes it can't read become U+FFFD rather than fail.
+     */
+    fun decode(bytes: ByteArray, charset: Charset): String =
+        String(bytes, charset).removePrefix(BYTE_ORDER_MARK)
+
+    /**
+     * A short name for [charset], the same in any language: "GB18030",
+     * "Shift-JIS", "Windows-1251" and so on; else as Java names it.
+     */
+    fun displayName(charset: Charset): String = when (charset.name().lowercase()) {
+        "utf-8" -> "UTF-8"
+        "utf-16le" -> "UTF-16LE"
+        "utf-16be" -> "UTF-16BE"
+        "gb18030" -> "GB18030"
+        "gbk" -> "GBK"
+        "big5" -> "Big5"
+        "windows-31j", "shift_jis" -> "Shift-JIS"
+        "euc-kr" -> "EUC-KR"
+        "windows-1251" -> "Windows-1251"
+        "windows-1252" -> "Windows-1252"
+        "iso-8859-1" -> "ISO-8859-1"
+        else -> charset.name()
+    }
+
+    /** The charset named [name] (as [Charset.name] gave it), or null where the device lacks it. */
+    fun charsetNamed(name: String): Charset? = charset(name)
 
     /**
      * Cue text with only `<i>`, `<b>` and `<u>` left as markup (lowercase):
@@ -88,12 +138,12 @@ object SubtitleText {
     }
 
     /**
-     * The text as UTF-8, or null if it isn't: at most [MAX_DAMAGED_SHARE]
-     * of its non-ASCII characters may be damaged bytes, so that one stray
-     * byte (a file pasted together from several) doesn't turn the whole
-     * file into nonsense. Text in another charset breaks far more often.
+     * Whether the text is UTF-8: at most [MAX_DAMAGED_SHARE] of its
+     * non-ASCII characters may be damaged bytes, so that one stray byte (a
+     * file pasted together from several) doesn't turn the whole file into
+     * nonsense. Text in another charset breaks far more often.
      */
-    private fun utf8(bytes: ByteArray): String? {
+    private fun isUtf8(bytes: ByteArray): Boolean {
         // Malformed input decodes to the replacement character.
         val text = String(bytes, Charsets.UTF_8)
         var nonAscii = 0
@@ -103,7 +153,7 @@ object SubtitleText {
             nonAscii++
             if (c.code == REPLACEMENT_CHARACTER) damaged++
         }
-        return text.takeIf { damaged <= nonAscii * MAX_DAMAGED_SHARE }
+        return damaged <= nonAscii * MAX_DAMAGED_SHARE
     }
 
     /**
@@ -189,6 +239,8 @@ object SubtitleText {
     private const val MIN_COMMON = 3
     /** U+FFFD, what a decoder puts in place of bytes it can't read. */
     private const val REPLACEMENT_CHARACTER = 0xFFFD
+    /** U+FEFF, a byte order mark as a UTF charset decodes it. */
+    private const val BYTE_ORDER_MARK = "﻿"
     /** Hiragana and katakana (code points). */
     private val KANA = 0x3041..0x30FF
 

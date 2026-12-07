@@ -1,6 +1,7 @@
 package com.faqxd.subhud.subtitle
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.charset.Charset
 
@@ -34,6 +35,45 @@ class SubtitleTextTest {
     @Test
     fun englishWithChinesePunctuationInGbkStaysGbk() =
         assertReadsBack(cue("Hello！ How are you？"), "GBK")
+
+    @Test
+    fun detectNamesTheCharsetDecodeReadsIn() {
+        val text = cue("你在说什么？\n我不知道他们为什么还没来。")
+        assertEquals("GB18030", SubtitleText.detect(text.toByteArray(Charset.forName("GBK"))).name())
+        assertEquals("Big5", SubtitleText.detect(cue("你在說什麼？\n我不知道他們為什麼還沒來。").toByteArray(Charset.forName("Big5"))).name())
+        assertEquals(Charsets.UTF_8, SubtitleText.detect(text.toByteArray(Charsets.UTF_8)))
+        assertEquals(Charsets.UTF_16LE, SubtitleText.detect(("﻿" + text).toByteArray(Charsets.UTF_16LE)))
+        assertEquals(Charsets.UTF_8, SubtitleText.detect(ByteArray(0)))
+    }
+
+    @Test
+    fun decodeInAGivenCharsetDropsOnlyAByteOrderMarkItReads() {
+        val bytes = ("﻿" + cue("Hi")).toByteArray(Charsets.UTF_8)
+        assertEquals(cue("Hi"), SubtitleText.decode(bytes, Charsets.UTF_8))
+        // Read as Windows-1252 the mark is three letters, not a mark: they stay.
+        assertTrue(SubtitleText.decode(bytes, Charset.forName("windows-1252")).startsWith("ï»¿"))
+    }
+
+    @Test
+    fun koreanAndCyrillicReadWhenPickedByHand() {
+        // EUC-KR has only the 2,350 most common syllables: these are among them.
+        val korean = cue("안녕하세요?\n정말 감사합니다.")
+        val russian = cue("Что ты сказал?\nЯ не знаю, почему они ещё не пришли.")
+        val eucKr = Charset.forName("EUC-KR")
+        val cp1251 = Charset.forName("windows-1251")
+        assertEquals(korean, SubtitleText.decode(korean.toByteArray(eucKr), eucKr))
+        assertEquals(russian, SubtitleText.decode(russian.toByteArray(cp1251), cp1251))
+        assertTrue(eucKr in SubtitleText.MANUAL_CHARSETS)
+        assertTrue(cp1251 in SubtitleText.MANUAL_CHARSETS)
+    }
+
+    @Test
+    fun charsetsHaveShortNames() {
+        assertEquals("Shift-JIS", SubtitleText.displayName(Charset.forName("windows-31j")))
+        assertEquals("Windows-1251", SubtitleText.displayName(Charset.forName("windows-1251")))
+        assertEquals("UTF-16LE", SubtitleText.displayName(Charsets.UTF_16LE))
+        assertEquals("GB18030", SubtitleText.displayName(Charset.forName("GB18030")))
+    }
 
     @Test
     fun utf8WithAStrayByteStaysUtf8() {

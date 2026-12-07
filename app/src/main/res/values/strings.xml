@@ -9,6 +9,22 @@
     <string name="font_size">Text size</string>
     <string name="section_now_playing">Now playing</string>
     <string name="now_playing_controls">Show controls</string>
+    <!-- The charset a subtitle file is read in (docs/plan-encoding-open-with-app-lock.md, 2) -->
+    <string name="encoding_shown">Encoding: %1$s</string>
+    <string name="encoding_recognized">%1$s (recognized)</string>
+    <string name="encoding_picked">%1$s (picked)</string>
+    <string name="encoding_change">Change</string>
+    <string name="encoding_change_desc">Change the subtitle encoding</string>
+    <string name="encoding_title">Subtitle encoding</string>
+    <string name="encoding_auto">Automatic (%1$s)</string>
+    <string name="encoding_simplified">Simplified Chinese</string>
+    <string name="encoding_traditional">Traditional Chinese</string>
+    <string name="encoding_japanese">Japanese</string>
+    <string name="encoding_korean">Korean</string>
+    <string name="encoding_cyrillic">Russian and other Cyrillic</string>
+    <string name="encoding_western">Western European</string>
+    <string name="encoding_no_preview">No subtitles read</string>
+    <string name="encoding_no_cues">No subtitles read as %1$s; the encoding is unchanged.</string>
     <string name="section_recent">Recently opened</string>
     <string name="recent_empty">Subtitle files you open are listed here.</string>
     <string name="recent_stopped_at">Stopped at %1$s</string>

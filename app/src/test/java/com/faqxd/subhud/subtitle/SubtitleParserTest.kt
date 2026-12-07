@@ -84,6 +84,38 @@ class SubtitleParserTest {
     }
 
     @Test
+    fun aPickedCharsetIsReadInsteadOfTheRecognizedOne() {
+        val bytes = "1\n00:00:01,000 --> 00:00:02,000\n你在说什么？\n".toByteArray(Charset.forName("GBK"))
+        assertEquals("你在说什么？", SubtitleParser.parse(bytes, Charset.forName("GB18030")).single().text)
+        // The timing reads in any of them; only the text comes out wrong.
+        val big5 = SubtitleParser.parse(bytes, Charset.forName("Big5")).single()
+        assertEquals(1_000L, big5.startMs)
+        assertTrue(big5.text != "你在说什么？")
+    }
+
+    @Test
+    fun previewIsTheFirstCueWithNonAsciiTextElseTheFirst() {
+        val srt = "1\n00:00:01,000 --> 00:00:02,000\nEpisode 1\n\n2\n00:00:03,000 --> 00:00:04,000\n<i>你好</i>\n"
+        assertEquals("<i>你好</i>", SubtitleParser.preview(srt.toByteArray(), Charsets.UTF_8))
+        val english = "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nBye\n"
+        assertEquals("Hello", SubtitleParser.preview(english.toByteArray(), Charsets.UTF_8))
+        assertEquals(null, SubtitleParser.preview("no subtitles here".toByteArray(), Charsets.UTF_8))
+    }
+
+    @Test
+    fun previewReadsTheStartOfALongFileAndAllOfItIfTheStartHasNoCue() {
+        val cue = "00:00:01,000 --> 00:00:02,000\n你好\n\n"
+        val long = (cue + "00:00:03,000 --> 00:00:04,000\nlater\n\n".repeat(5_000)).toByteArray()
+        assertTrue(long.size > SubtitleParser.PREVIEW_BYTES)
+        assertEquals("你好", SubtitleParser.preview(long, Charsets.UTF_8))
+        // A header longer than the start read, as embedded fonts make one.
+        val ass = "[Script Info]\n" + "; padding padding padding\n".repeat(5_000) +
+            "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" +
+            "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,你好\n"
+        assertEquals("你好", SubtitleParser.preview(ass.toByteArray(), Charsets.UTF_8))
+    }
+
+    @Test
     fun textWithoutTimingHasNoCues() {
         assertTrue(parse("hello world\nno subtitles here").isEmpty())
         assertTrue(SubtitleParser.parse(ByteArray(0)).isEmpty())

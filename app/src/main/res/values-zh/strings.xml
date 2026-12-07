@@ -7,6 +7,22 @@
     <string name="font_size">字号</string>
     <string name="section_now_playing">正在播放</string>
     <string name="now_playing_controls">显示控制栏</string>
+    <!-- The charset a subtitle file is read in (docs/plan-encoding-open-with-app-lock.md, 2) -->
+    <string name="encoding_shown">编码：%1$s</string>
+    <string name="encoding_recognized">%1$s（自动识别）</string>
+    <string name="encoding_picked">%1$s（手动选择）</string>
+    <string name="encoding_change">更改</string>
+    <string name="encoding_change_desc">更改字幕编码</string>
+    <string name="encoding_title">字幕编码</string>
+    <string name="encoding_auto">自动（识别为 %1$s）</string>
+    <string name="encoding_simplified">简体中文</string>
+    <string name="encoding_traditional">繁体中文</string>
+    <string name="encoding_japanese">日文</string>
+    <string name="encoding_korean">韩文</string>
+    <string name="encoding_cyrillic">俄文等西里尔文字</string>
+    <string name="encoding_western">西欧文字</string>
+    <string name="encoding_no_preview">读不到字幕</string>
+    <string name="encoding_no_cues">用 %1$s 读不到字幕，编码没有改。</string>
     <string name="section_recent">最近打开</string>
     <string name="recent_empty">打开过的字幕文件会列在这里</string>
     <string name="recent_stopped_at">上次停在 %1$s</string>

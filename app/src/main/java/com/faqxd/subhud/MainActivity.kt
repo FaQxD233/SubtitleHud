@@ -8,7 +8,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.format.DateUtils
+import android.text.style.RelativeSizeSpan
 import android.util.Log
 import android.view.View
 import android.widget.ImageView
@@ -20,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.text.HtmlCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -29,17 +33,22 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.faqxd.subhud.player.MediaListenerService
 import com.faqxd.subhud.player.PlayerSettings
 import com.faqxd.subhud.player.RecentSubtitles
+import com.faqxd.subhud.player.SubtitleEncodings
 import com.faqxd.subhud.player.SubtitleFiles
 import com.faqxd.subhud.player.SubtitlePlayback
 import com.faqxd.subhud.player.SubtitlePlayerService
 import com.faqxd.subhud.player.SubtitlePositions
 import com.faqxd.subhud.player.SubtitleStyle
 import com.faqxd.subhud.player.secondsText
+import com.faqxd.subhud.subtitle.SubtitleParser
+import com.faqxd.subhud.subtitle.SubtitleText
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.charset.Charset
 import java.text.NumberFormat
 import kotlin.math.roundToInt
 
@@ -73,6 +82,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var nowPlayingCard: View
     private lateinit var nowPlayingTitle: TextView
     private lateinit var nowPlayingState: TextView
+    private lateinit var nowPlayingEncoding: TextView
     private lateinit var recentList: LinearLayout
     private lateinit var recentEmpty: View
     private lateinit var preview: SubtitleStyle
@@ -97,6 +107,8 @@ class MainActivity : AppCompatActivity() {
         nowPlayingCard = findViewById(R.id.nowPlayingCard)
         nowPlayingTitle = findViewById(R.id.nowPlayingTitle)
         nowPlayingState = findViewById(R.id.nowPlayingState)
+        nowPlayingEncoding = findViewById(R.id.nowPlayingEncoding)
+        findViewById<View>(R.id.nowPlayingEncodingBtn).setOnClickListener { chooseEncoding() }
         findViewById<View>(R.id.nowPlayingControls).setOnClickListener { SubtitlePlayerService.showControls(this) }
         findViewById<View>(R.id.nowPlayingStop).setOnClickListener { SubtitlePlayerService.stop(this) }
 
@@ -181,6 +193,105 @@ class MainActivity : AppCompatActivity() {
         )
         nowPlayingState.compoundDrawableTintList =
             ColorStateList.valueOf(ContextCompat.getColor(this, status.tone.colorRes))
+        showEncoding()
+    }
+
+    /** The charset the playing subtitle file is read in, and whether it was recognized or picked. */
+    private fun showEncoding() {
+        val source = SubtitlePlayback.source
+        val name = SubtitleText.displayName(source.charset)
+        val how = getString(if (source.picked != null) R.string.encoding_picked else R.string.encoding_recognized, name)
+        nowPlayingEncoding.text = getString(R.string.encoding_shown, how)
+    }
+
+    /**
+     * Offer the charsets to read the playing subtitle file in
+     * (docs/plan-encoding-open-with-app-lock.md, 2): the one recognized,
+     * and those the user may pick, each with a line read in it, where a
+     * wrong one shows garbled. Worked out off the main thread from the
+     * file's start, so it is quick for any file.
+     */
+    private fun chooseEncoding() {
+        if (SubtitlePlayback.status.value == null) return
+        val key = SubtitlePlayback.key
+        val source = SubtitlePlayback.source
+        if (source.bytes.isEmpty()) return
+        // Null: the one recognized.
+        val options = listOf<Charset?>(null) + SubtitleText.MANUAL_CHARSETS
+        lifecycleScope.launch {
+            val previews = withContext(Dispatchers.Default) {
+                options.map { SubtitleParser.preview(source.bytes, it ?: source.recognized) }
+            }
+            val items = options.mapIndexed { i, charset -> encodingItem(charset, source.recognized, previews[i]) }
+            // Recognized, the automatic one is checked, though the same charset is offered by hand too.
+            val checked = source.picked?.let { picked -> options.indexOfFirst { it?.name() == picked.name() } }
+                ?.takeIf { it >= 0 } ?: 0
+            MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle(R.string.encoding_title)
+                .setSingleChoiceItems(items.toTypedArray(), checked) { dialog, which ->
+                    dialog.dismiss()
+                    if (which != checked) readAs(key, source, options[which])
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+    }
+
+    /** A row of the charsets offered: its name ([charset], or null for the one [recognized]), and under it [preview]. */
+    private fun encodingItem(charset: Charset?, recognized: Charset, preview: String?): CharSequence {
+        val name = if (charset == null) {
+            getString(R.string.encoding_auto, SubtitleText.displayName(recognized))
+        } else {
+            charsetLabel(charset)
+        }
+        val line = preview?.let { previewLine(it) } ?: getString(R.string.encoding_no_preview)
+        val item = SpannableStringBuilder(name).append('\n')
+        val start = item.length
+        item.append(line)
+        item.setSpan(RelativeSizeSpan(PREVIEW_TEXT_SCALE), start, item.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return item
+    }
+
+    /** E.g. "GB18030 · Simplified Chinese": the charset and the writing it is for. */
+    private fun charsetLabel(charset: Charset): String {
+        val name = SubtitleText.displayName(charset)
+        val writing = when (charset.name().lowercase()) {
+            "gb18030", "gbk" -> R.string.encoding_simplified
+            "big5" -> R.string.encoding_traditional
+            "windows-31j", "shift_jis" -> R.string.encoding_japanese
+            "euc-kr" -> R.string.encoding_korean
+            "windows-1251" -> R.string.encoding_cyrillic
+            "windows-1252", "iso-8859-1" -> R.string.encoding_western
+            else -> return name
+        }
+        return "$name · ${getString(writing)}"
+    }
+
+    /** A cue's [html] text on one line as it shows, cut short. */
+    private fun previewLine(html: String): String {
+        val text = HtmlCompat.fromHtml(html.replace("\n", " / "), HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+        return if (text.length > PREVIEW_CHARS) text.take(PREVIEW_CHARS) + "…" else text
+    }
+
+    /**
+     * Read the playing subtitle file [key] from [source] again, in
+     * [picked] (null: the charset recognized), and have the player show
+     * it, remembering the choice for the file. Nothing changes if no cue
+     * reads that way, or another file plays by then.
+     */
+    private fun readAs(key: String, source: SubtitlePlayback.Source, picked: Charset?) {
+        val read = SubtitlePlayback.Source(source.bytes, source.recognized, picked)
+        lifecycleScope.launch {
+            val cues = withContext(Dispatchers.Default) { SubtitleParser.parse(read.bytes, read.charset) }
+            if (cues.isEmpty()) {
+                showToast(getString(R.string.encoding_no_cues, SubtitleText.displayName(read.charset)))
+                return@launch
+            }
+            if (!SubtitlePlayback.reload(key, cues, read)) return@launch
+            SubtitleEncodings.put(this@MainActivity, key, picked)
+            SubtitlePlayerService.reload(this@MainActivity)
+            showEncoding()
+        }
     }
 
     /** Put the saved text size and background opacity on their sliders and the preview. */
@@ -257,12 +368,16 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Take [key] off the recent list and give back the access to it; with
-     * [forgetPosition], also forget where it stopped and its offset.
+     * [forgetPosition], also forget where it stopped, its offset and the
+     * charset picked for it.
      */
     private fun forgetRecent(key: String, forgetPosition: Boolean) {
         RecentSubtitles.remove(this, key)
         releaseAccess(key)
-        if (forgetPosition) SubtitlePositions.put(this, key, null, 0L)
+        if (forgetPosition) {
+            SubtitlePositions.put(this, key, null, 0L)
+            SubtitleEncodings.put(this, key, null)
+        }
         refreshRecent()
     }
 
@@ -340,10 +455,17 @@ class MainActivity : AppCompatActivity() {
      * read any more.
      */
     private fun playSubtitleFile(uri: Uri, fromRecent: Boolean) {
+        val key = uri.toString()
         lifecycleScope.launch {
             val loaded = try {
                 withContext(Dispatchers.IO) {
-                    SubtitleFiles.title(this@MainActivity, uri) to SubtitleFiles.read(this@MainActivity, uri)
+                    val title = SubtitleFiles.title(this@MainActivity, uri)
+                    val bytes = SubtitleFiles.read(this@MainActivity, uri)
+                    // In the charset picked for it before, if any.
+                    val source = SubtitlePlayback.Source(
+                        bytes, SubtitleText.detect(bytes), SubtitleEncodings.get(this@MainActivity, key),
+                    )
+                    Triple(title, source, SubtitleParser.parse(bytes, source.charset))
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -359,17 +481,21 @@ class MainActivity : AppCompatActivity() {
                 }
                 return@launch
             }
-            val (title, cues) = loaded
+            val (title, source, cues) = loaded
             if (cues.isEmpty()) {
                 showToast(getString(R.string.player_no_cues))
                 return@launch
             }
             remember(uri, title)
-            SubtitlePlayerService.play(this@MainActivity, title, cues, key = uri.toString())
+            SubtitlePlayerService.play(this@MainActivity, title, cues, key, source)
         }
     }
 
     private companion object {
         const val TAG = "MainActivity"
+        /** The size of the line read in a charset, under its name, against the name's. */
+        const val PREVIEW_TEXT_SCALE = 0.85f
+        /** The line read in a charset is cut to this many characters. */
+        const val PREVIEW_CHARS = 40
     }
 }

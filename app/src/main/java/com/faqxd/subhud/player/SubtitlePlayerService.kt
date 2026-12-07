@@ -228,6 +228,7 @@ class SubtitlePlayerService : Service() {
                 ACTION_TOGGLE -> playOrPause()
                 ACTION_CONTROLS -> overlay?.showControls()
                 ACTION_FOLD -> overlay?.foldControls()
+                ACTION_RELOAD -> reloadCues()
                 ACTION_STOP -> stopSelf()
             }
         }
@@ -320,6 +321,19 @@ class SubtitlePlayerService : Service() {
         updateFollowUi()
         render()
         updateNotification()
+    }
+
+    /**
+     * The subtitle playing was read in another charset
+     * ([SubtitlePlayback.reload]): show its new cues, everything else as
+     * it is (position, offset, following, the controls). What shows is
+     * worked out from the position at every render, so nothing else needs
+     * to catch up.
+     */
+    private fun reloadCues() {
+        if (SubtitlePlayback.key != key) return
+        timeline = CueTimeline(SubtitlePlayback.cues)
+        render()
     }
 
     /** Once the subtitles follow a video, say that their offset from last time applies, if there is one. */
@@ -708,6 +722,7 @@ class SubtitlePlayerService : Service() {
         private const val ACTION_CONTROLS = "com.faqxd.subhud.player.CONTROLS"
         private const val ACTION_STOP = "com.faqxd.subhud.player.STOP"
         private const val ACTION_FOLD = "com.faqxd.subhud.player.FOLD"
+        private const val ACTION_RELOAD = "com.faqxd.subhud.player.RELOAD"
         /** Refresh rate of the time and progress bar while the control bar shows. */
         private const val PROGRESS_TICK_MS = 250L
         /** Refresh rate of the media sessions readout, which extrapolates the positions it shows. */
@@ -730,12 +745,19 @@ class SubtitlePlayerService : Service() {
         /**
          * Play [cues] (HTML text) titled [title] over other apps. [key]
          * names the subtitle so that playback continues where it stopped
-         * last time. Without the overlay permission it opens that setting
-         * instead and plays once the user is back with it granted
-         * ([resumeIfPermitted]).
+         * last time; the cues were read from [source], whose charset the
+         * launch page may change. Without the overlay permission it opens
+         * that setting instead and plays once the user is back with it
+         * granted ([resumeIfPermitted]).
          */
-        fun play(activity: Activity, title: String, cues: List<SubtitleCue>, key: String) {
-            SubtitlePlayback.load(title, cues, key)
+        fun play(
+            activity: Activity,
+            title: String,
+            cues: List<SubtitleCue>,
+            key: String,
+            source: SubtitlePlayback.Source,
+        ) {
+            SubtitlePlayback.load(title, cues, key, source)
             if (!Settings.canDrawOverlays(activity)) {
                 Toast.makeText(activity, R.string.perm_overlay_rationale, Toast.LENGTH_LONG).show()
                 try {
@@ -786,6 +808,13 @@ class SubtitlePlayerService : Service() {
 
         /** Close the running player. */
         fun stop(context: Context) = send(context, ACTION_STOP)
+
+        /**
+         * Show the cues [SubtitlePlayback.reload] put in place of the
+         * running player's. The Intent carries no data: the cues are in
+         * process, and could be too big for it.
+         */
+        fun reload(context: Context) = send(context, ACTION_RELOAD)
 
         /** Hand [action] to the running player; one that isn't running ignores it (see onStartCommand). */
         private fun send(context: Context, action: String) {

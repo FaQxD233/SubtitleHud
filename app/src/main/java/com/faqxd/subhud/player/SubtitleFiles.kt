@@ -3,8 +3,6 @@ package com.faqxd.subhud.player
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import com.faqxd.subhud.subtitle.SubtitleCue
-import com.faqxd.subhud.subtitle.SubtitleParser
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -18,13 +16,13 @@ object SubtitleFiles {
     class TooLargeException : IOException("larger than $MAX_BYTES bytes")
 
     /**
-     * The cues of the subtitle file at [uri], empty if it has none. Throws
-     * if it can't be read or is larger than [MAX_BYTES]. Blocking I/O.
+     * The bytes of the subtitle file at [uri], for [com.faqxd.subhud.subtitle.SubtitleParser]:
+     * kept as they are, so that they can be read in another charset later.
+     * Throws if it can't be read or is larger than [MAX_BYTES]. Blocking I/O.
      */
-    fun read(context: Context, uri: Uri): List<SubtitleCue> {
+    fun read(context: Context, uri: Uri): ByteArray {
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("can't open $uri")
-        val bytes = input.use { readAtMost(it, MAX_BYTES) }
-        return SubtitleParser.parse(bytes)
+        return input.use { readAtMost(it, MAX_BYTES) }
     }
 
     /** The file's name without its extension, to title the playback. Blocking I/O. */

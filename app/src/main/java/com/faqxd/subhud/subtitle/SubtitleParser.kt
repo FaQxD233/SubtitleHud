@@ -1,5 +1,7 @@
 package com.faqxd.subhud.subtitle
 
+import java.nio.charset.Charset
+
 /**
  * Reads SubRip (.srt), WebVTT (.vtt) and ASS/SSA subtitle files into cues,
  * sorted by start time. The format is told by the content, since file
@@ -15,12 +17,41 @@ object SubtitleParser {
     private const val MAX_CUE_CHARS = 1_000
     /** Shown this long when a cue doesn't end after it starts. */
     const val FALLBACK_DURATION_MS = 2_000L
+    /** How much of a file [preview] reads, to pick a line from. */
+    const val PREVIEW_BYTES = 64 * 1024
+    private const val LINE_FEED: Byte = 0x0A
 
-    /** The cues of a subtitle file; empty if it has none. */
-    fun parse(bytes: ByteArray): List<SubtitleCue> {
-        val text = SubtitleText.decode(bytes)
+    /** The cues of a subtitle file, read as [charset] (by default as [SubtitleText.detect] tells); empty if it has none. */
+    fun parse(bytes: ByteArray, charset: Charset? = null): List<SubtitleCue> {
+        val text = if (charset == null) SubtitleText.decode(bytes) else SubtitleText.decode(bytes, charset)
         val cues = if (ASS_SECTION.containsMatchIn(text)) parseAss(text) else parseTimed(text)
         return cues.sortedBy { it.startMs }.take(MAX_CUES)
+    }
+
+    /**
+     * A cue's text (HTML, see [SubtitleText.clean]) to tell by whether
+     * [bytes] read right as [charset]: the first, by start, that has a
+     * non-ASCII character, where the wrong charset shows; else the first.
+     * Only the file's first [PREVIEW_BYTES] are read, cut after a line
+     * break, unless they hold no cue (a long ASS header, embedded fonts).
+     * Null if the file has none in [charset].
+     */
+    fun preview(bytes: ByteArray, charset: Charset): String? {
+        val head = parse(start(bytes), charset)
+        val cues = if (head.isEmpty() && bytes.size > PREVIEW_BYTES) parse(bytes, charset) else head
+        return (cues.firstOrNull { cue -> cue.text.any { it.code >= 0x80 } } ?: cues.firstOrNull())?.text
+    }
+
+    /**
+     * The first [PREVIEW_BYTES] of [bytes], cut after their last line feed:
+     * a line feed byte is never part of another character in the charsets
+     * offered (in UTF-16 only half of one is left, which reads as U+FFFD).
+     */
+    private fun start(bytes: ByteArray): ByteArray {
+        if (bytes.size <= PREVIEW_BYTES) return bytes
+        var end = PREVIEW_BYTES
+        while (end > 0 && bytes[end - 1] != LINE_FEED) end--
+        return bytes.copyOf(if (end > 0) end else PREVIEW_BYTES)
     }
 
     /**
